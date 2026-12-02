@@ -9,7 +9,7 @@ const alle = MELDUNGEN.map(parseMeldung);
 describe("OnSlot Prüflogik", () => {
   it("liest Autobahn und Minuten aus Freitext", () => {
     const p = parseMeldung(MELDUNGEN[0]!);
-    expect(p.strassen).toContain("A10 Süd");
+    expect(p.strassen).toContain("A10 South");
     expect(p.minuten).toBe(30);
   });
   it("ETA = jetzt + Fahrzeit + Verzögerung, Puffer = Slot-Ende - ETA", () => {

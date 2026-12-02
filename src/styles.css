@@ -67,6 +67,8 @@
   --color-risk-mid: var(--risk-mid);
   --color-risk-high: var(--risk-high);
   --color-panel: var(--panel);
+  --color-brand-glow: var(--brand-glow);
+  --shadow-brand: var(--shadow-brand);
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
   --color-sidebar: var(--sidebar);
@@ -101,6 +103,8 @@
   --border: oklch(0.3 0.015 250);
   --input: oklch(0.32 0.015 250);
   --ring: oklch(0.78 0.14 75);
+  --brand-glow: oklch(0.72 0.17 40);
+  --shadow-brand: 0 6px 20px -6px color-mix(in oklab, var(--primary) 55%, transparent);
   --risk-low: oklch(0.72 0.16 150);
   --risk-mid: oklch(0.82 0.16 85);
   --risk-high: oklch(0.64 0.21 25);

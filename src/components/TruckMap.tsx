@@ -61,5 +61,5 @@ export function TruckMap({ bewertungen, selected, onSelect }: { bewertungen: Bew
 
   useEffect(draw);
 
-  return <div ref={el} className="h-full w-full" aria-label="Karte mit Lkw und Lagern" />;
+  return <div ref={el} className="h-full w-full" aria-label="Map with trucks and warehouses" />;
 }

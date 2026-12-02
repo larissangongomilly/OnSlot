@@ -21,10 +21,10 @@ export type ParsedMeldung = { meldung: Meldung; strassen: string[]; minuten: num
 
 export function parseMeldung(m: Meldung): ParsedMeldung {
   const strassen = new Set<string>();
-  for (const x of m.text.matchAll(/\b([AB]\d{1,3})(?: (Nord|Süd|Ost|West)\b)?/g)) {
+  for (const x of m.text.matchAll(/\b([AB]\d{1,3})(?: (North|South|East|West)\b)?/g)) {
     strassen.add(x[2] ? `${x[1]} ${x[2]}` : (x[1] ?? ""));
   }
-  const min = /ca\.\s*(\d+)\s*Minuten/.exec(m.text);
+  const min = /approx\.\s*(\d+)\s*minutes/.exec(m.text);
   return { meldung: m, strassen: [...strassen], minuten: min ? Number(min[1]) : 0 };
 }
 

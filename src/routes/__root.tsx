@@ -81,11 +81,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "OnSlot – Slot-Leitstelle" },
-      { name: "description", content: "OnSlot erkennt gefährdete Anlieferslots und bereitet Umbuchungen vor." },
+      { title: "OnSlot – Slot Control Center" },
+      { name: "description", content: "OnSlot spots delivery slots at risk and prepares rebookings." },
       { name: "author", content: "Lovable" },
-      { property: "og:title", content: "OnSlot – Slot-Leitstelle" },
-      { property: "og:description", content: "OnSlot erkennt gefährdete Anlieferslots und bereitet Umbuchungen vor." },
+      { property: "og:title", content: "OnSlot – Slot Control Center" },
+      { property: "og:description", content: "OnSlot spots delivery slots at risk and prepares rebookings." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@Lovable" },
@@ -108,7 +108,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="de">
+    <html lang="en">
       <head>
         <HeadContent />
       </head>
