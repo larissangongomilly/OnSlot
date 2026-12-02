@@ -26,8 +26,8 @@ export const LAGER: Lager[] = [
 
 export const TOUREN: Tour[] = [
   { id: "T1", kennzeichen: "B-OS 1041", fahrer: "Driver 1", ladung: "Dairy products, chilled", lagerId: "gb", slotBeginn: "14:30", slotEnde: "15:00", route: ["A113", "A10 South"], restKm: 35, lenkzeitRestMin: 120, lat: 52.47, lon: 13.5 },
-  // Schafft den Slot nur ohne Pflichtpause (Fahrzeit 84 min > Lenkzeit 80 min).
-  { id: "T2", kennzeichen: "B-OS 2207", fahrer: "Driver 2", ladung: "Fruit and vegetables", lagerId: "lf", slotBeginn: "15:00", slotEnde: "15:30", route: ["A2", "A10 West"], restKm: 98, lenkzeitRestMin: 80, lat: 52.4, lon: 12.2 },
+  // Schafft den Slot nur ohne Pflichtpause (Fahrzeit 84 min > Lenkzeit 80 min); Route bleibt von allen Meldungen unberührt.
+  { id: "T2", kennzeichen: "B-OS 2207", fahrer: "Driver 2", ladung: "Fruit and vegetables", lagerId: "lf", slotBeginn: "15:00", slotEnde: "15:30", route: ["A2", "A9"], restKm: 98, lenkzeitRestMin: 80, lat: 52.4, lon: 12.2 },
   // T3 und T4 fahren beide nach Kremmen: Slot-Tausch möglich.
   { id: "T3", kennzeichen: "B-OS 3318", fahrer: "Driver 3", ladung: "Frozen goods", lagerId: "kr", slotBeginn: "15:00", slotEnde: "15:30", route: ["A10 North", "A24"], restKm: 70, lenkzeitRestMin: 200, lat: 52.6, lon: 13.68 },
   { id: "T4", kennzeichen: "B-OS 4420", fahrer: "Driver 4", ladung: "Beverages", lagerId: "kr", slotBeginn: "16:30", slotEnde: "17:00", route: ["A111", "B273"], restKm: 35, lenkzeitRestMin: 240, lat: 52.6, lon: 13.25 },

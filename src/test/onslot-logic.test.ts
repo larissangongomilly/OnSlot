@@ -45,3 +45,13 @@ describe("Vorfilter für check-tour", () => {
     expect(koenntBetreffen(t("T4"), m1)).toBe(false);
   });
 });
+
+describe("T2 nach dem Abspielen", () => {
+  it("Sicherheitsregel greift: ohne Pause erreichbar, mit 45 min Pause nicht", () => {
+    const b = bewerte(t("T2"), alle, jetzt);
+    expect(b.pause).toBe(45);
+    expect(b.eta - b.pause).toBeLessThanOrEqual(toMin(t("T2").slotEnde));
+    expect(b.eta).toBeGreaterThan(toMin(t("T2").slotEnde));
+    expect(b.sicherheitsregel).toBe(true);
+  });
+});

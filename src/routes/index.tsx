@@ -2,6 +2,7 @@ import { createFileRoute, ClientOnly, useHydrated } from "@tanstack/react-router
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { TruckMap } from "@/components/TruckMap";
 import { useServerFn } from "@tanstack/react-start";
+import { ShieldAlert } from "lucide-react";
 import { LAGER, LAGEZEIT, MELDUNGEN, TOUREN } from "@/lib/onslot-data";
 import { checkTourFn, checkTourTexteFn } from "@/lib/check-tour.functions";
 import type { CheckTourResult } from "@/lib/check-tour.server";
@@ -326,11 +327,14 @@ function Detail({ b, alle, ms, ki, status, setStatus }: { b: Bewertung; alle: Be
       </div>
 
       {b.sicherheitsregel && (
-        <div className="mx-3 my-2 rounded-xl bg-destructive/15 px-4 py-3 text-sm">
-          <div className="mb-1 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-risk-high">
-            Safety rule active <span className="ml-auto rounded-full bg-primary/10 px-2 font-mono text-[10px] text-primary">Rule</span>
+        <div role="alert" className="mx-3 my-2 flex items-start gap-3 rounded-xl border-2 border-risk-mid bg-risk-mid/10 px-4 py-3 text-sm">
+          <ShieldAlert className="mt-0.5 size-6 shrink-0 text-risk-mid" aria-hidden="true" />
+          <div className="min-w-0">
+            <div className="mb-1 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-risk-mid">
+              Safety rule active <span className="ml-auto rounded-full bg-primary/10 px-2 font-mono text-[10px] text-primary">Rule</span>
+            </div>
+            <span className="font-medium">Pausenpflicht nach EU-Lenkzeitregeln, Slot wird nicht durch Pausenverzicht erzwungen</span>
           </div>
-          Mandatory break under EU driving-time rules; the slot will not be forced by skipping the break.
         </div>
       )}
 
