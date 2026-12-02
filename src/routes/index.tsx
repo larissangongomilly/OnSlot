@@ -1,9 +1,12 @@
 import { createFileRoute, ClientOnly, useHydrated } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { TruckMap } from "@/components/TruckMap";
-import { LAGEZEIT, MELDUNGEN, TOUREN } from "@/lib/onslot-data";
+import { useServerFn } from "@tanstack/react-start";
+import { LAGER, LAGEZEIT, MELDUNGEN, TOUREN } from "@/lib/onslot-data";
+import { checkTourFn } from "@/lib/check-tour.functions";
+import type { CheckTourResult } from "@/lib/check-tour.server";
 import {
-  bewerte, findeTausch, fmt, KOSTEN_PRO_UMBUCHUNG, neuerSlot, parseMeldung, toMin,
+  bewerte, findeTausch, fmt, koenntBetreffen, KOSTEN_PRO_UMBUCHUNG, neuerSlot, parseMeldung, toMin,
   type Bewertung, type Risiko,
 } from "@/lib/onslot-logic";
 
@@ -23,6 +26,12 @@ export const Route = createFileRoute("/")({
 
 const MODELL = "rule-based-v0";
 type Status = "offen" | "bestaetigt" | "verworfen";
+type Cache = { key: string; result?: CheckTourResult; offline?: boolean; loading?: boolean };
+const TIMEOUT_MS = 8000;
+const kandidatenKey = (tourId: string, n: number) => {
+  const t = TOUREN.find((x) => x.id === tourId)!;
+  return tourId + ":" + MELDUNGEN.slice(0, n).filter((m) => koenntBetreffen(t, m)).map((m) => m.id).join(",");
+};
 
 const risikoText: Record<Risiko, string> = { niedrig: "Low", mittel: "Medium", hoch: "High" };
 const risikoBg: Record<Risiko, string> = { niedrig: "bg-risk-low", mittel: "bg-risk-mid", hoch: "bg-risk-high" };
@@ -36,13 +45,55 @@ function Index() {
   const [status, setStatus] = useState<Record<string, Status>>({});
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const { bewertungen, ms } = useMemo(() => {
+  const [cache, setCache] = useState<Record<string, Cache>>({});
+  const cacheRef = useRef<Record<string, Cache>>({});
+  const check = useServerFn(checkTourFn);
+
+  // After each new report: call check-tour only for tours the report could affect; cache per (tour, candidate reports).
+  useEffect(() => {
+    const neu = MELDUNGEN[anzahl - 1];
+    if (!neu) return;
+    const arrived = MELDUNGEN.slice(0, anzahl);
+    for (const t of TOUREN) {
+      if (!koenntBetreffen(t, neu)) continue;
+      const key = kandidatenKey(t.id, anzahl);
+      if (cacheRef.current[key]) continue;
+      const put = (c: Cache) => {
+        cacheRef.current = { ...cacheRef.current, [key]: c };
+        setCache(cacheRef.current);
+      };
+      put({ key, loading: true });
+      const lager = LAGER.find((l) => l.id === t.lagerId)!;
+      const timeout = new Promise<never>((_, rej) => setTimeout(() => rej(new Error("timeout")), TIMEOUT_MS));
+      Promise.race([
+        check({ data: { tour: t, lager, meldungen: arrived.filter((m) => koenntBetreffen(t, m)), andereTouren: TOUREN.filter((o) => o.id !== t.id), jetzt } }),
+        timeout,
+      ])
+        .then((result) => put({ key, result }))
+        .catch(() => put({ key, offline: true }));
+    }
+  }, [anzahl, check, jetzt]);
+
+  const { bewertungen, ms, ki } = useMemo(() => {
     const t0 = typeof performance !== "undefined" ? performance.now() : 0;
     const parsed = MELDUNGEN.slice(0, anzahl).map(parseMeldung);
-    const bewertungen = TOUREN.map((t) => bewerte(t, parsed, jetzt));
+    const ki: Record<string, Cache | undefined> = {};
+    const bewertungen = TOUREN.map((t) => {
+      const lokal = bewerte(t, parsed, jetzt);
+      const c = cache[kandidatenKey(t.id, anzahl)];
+      ki[t.id] = c;
+      const r = c?.result;
+      if (!r) return lokal;
+      const relevant = parsed.filter((p) => r.analyse.relevanteIds.includes(p.meldung.id));
+      return {
+        ...lokal, ...r.regel, verzoegerung: r.analyse.verzoegerung, meldungen: relevant,
+        ausschlaggebend: [...relevant].sort((a, b) => b.minuten - a.minuten)[0],
+      };
+    });
     const ms = (typeof performance !== "undefined" ? performance.now() : 0) - t0;
-    return { bewertungen, ms };
-  }, [anzahl, jetzt]);
+    return { bewertungen, ms, ki };
+  }, [anzahl, jetzt, cache]);
+  const offline = Object.values(ki).some((c) => c?.offline);
 
   useEffect(() => () => { if (timer.current) clearInterval(timer.current); }, []);
 
@@ -80,6 +131,7 @@ function Index() {
         </div>
         <div className="ml-auto grid grid-cols-5 gap-2">
           <Kpi label="Current time" wert={LAGEZEIT} />
+          {offline && <Kpi label="Mode" wert="Offline-Modus" tooltip="check-tour failed or took longer than 8 s; local rules are used." />}
           <Kpi label="Risks detected" wert={String(risiken)} />
           <Kpi label="Rebookings prepared" wert={String(vorbereitet)} />
           <Kpi label="Rebookings confirmed" wert={String(bestaetigt)} />
@@ -165,6 +217,7 @@ function Index() {
             b={aktuell}
             alle={bewertungen}
             ms={ms}
+            ki={ki[aktuell.tour.id]}
             status={status[aktuell.tour.id] ?? "offen"}
             setStatus={(s) => setStatus((prev) => ({ ...prev, [aktuell.tour.id]: s }))}
           />
@@ -190,23 +243,31 @@ function PanelTitel({ children }: { children: ReactNode }) {
   return <h2 className="px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">{children}</h2>;
 }
 
-function Feld({ titel, quelle, ms, children }: { titel: string; quelle: "AI" | "Rule"; ms: number; children: ReactNode }) {
+function Feld({ titel, quelle, ms, modell = MODELL, children }: { titel: string; quelle: "AI" | "Rule"; ms: number; modell?: string; children: ReactNode }) {
   const hydrated = useHydrated();
   return (
     <div className="mx-2 my-1.5 rounded-xl bg-muted/30 px-3 py-3">
       <div className="mb-1 flex items-center gap-2">
         <span className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">{titel}</span>
         <span className="ml-auto rounded-full bg-primary/10 px-2 font-mono text-[10px] text-primary">{quelle}</span>
-        <span className="font-mono text-[10px] text-muted-foreground">{MODELL} · {hydrated ? ms.toFixed(2) : "–"} ms</span>
+        <span className="font-mono text-[10px] text-muted-foreground">{modell} · {hydrated ? ms.toFixed(ms >= 100 ? 0 : 2) : "–"} ms</span>
       </div>
       <div className="text-sm">{children}</div>
     </div>
   );
 }
 
-function Detail({ b, alle, ms, status, setStatus }: { b: Bewertung; alle: Bewertung[]; ms: number; status: Status; setStatus: (s: Status) => void }) {
-  const tausch = b.aktion === "umbuchen" ? findeTausch(b, alle) : undefined;
-  const slot = neuerSlot(b);
+function Detail({ b, alle, ms, ki, status, setStatus }: { b: Bewertung; alle: Bewertung[]; ms: number; ki: Cache | undefined; status: Status; setStatus: (s: Status) => void }) {
+  const r = ki?.result;
+  const tausch = r
+    ? alle.find((o) => o.tour.id === r.regel.tauschTourId)
+    : b.aktion === "umbuchen" ? findeTausch(b, alle) : undefined;
+  const slot = r ? (r.regel.neuerSlot ?? undefined) : neuerSlot(b);
+  const rm = r ? r.regel.ms : ms;
+  const rModell = r ? "rule-engine (server)" : MODELL;
+  const a = r?.analyse.call;
+  const tx = r?.texte;
+  const tok = (c: { promptTokens: number; completionTokens: number }) => ` · ${c.promptTokens}/${c.completionTokens} tok`;
   const neuerSlotText = tausch ? `${tausch.tour.slotBeginn}–${tausch.tour.slotEnde} (swap with ${tausch.tour.kennzeichen})` : slot ?? "no free slot";
   const grund = b.sicherheitsregel
     ? "Slot only reachable by skipping the mandatory rest break"
@@ -246,6 +307,13 @@ function Detail({ b, alle, ms, status, setStatus }: { b: Bewertung; alle: Bewert
         </span>
       </div>
 
+      <div className="mx-3 mb-1 flex items-center gap-2 text-[11px] text-muted-foreground">
+        {ki?.loading ? <span>AI check running…</span>
+          : ki?.offline ? <span className="rounded-full bg-risk-mid/15 px-2 py-0.5 font-semibold text-risk-mid">Offline-Modus</span>
+          : r ? <span className="rounded-full bg-risk-low/15 px-2 py-0.5 font-semibold text-risk-low">Checked by check-tour</span>
+          : <span>Local rules (no new report on this route)</span>}
+      </div>
+
       {b.sicherheitsregel && (
         <div className="mx-3 my-2 rounded-xl bg-destructive/15 px-4 py-3 text-sm">
           <div className="mb-1 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-risk-high">
@@ -255,7 +323,7 @@ function Detail({ b, alle, ms, status, setStatus }: { b: Bewertung; alle: Bewert
         </div>
       )}
 
-      <Feld titel="Risk / ETA / Buffer" quelle="Rule" ms={ms}>
+      <Feld titel="Risk / ETA / Buffer" quelle="Rule" ms={rm} modell={rModell}>
         <div className="grid grid-cols-3 gap-2 font-mono">
           <div><div className="text-[10px] text-muted-foreground">Risk</div><span className={risikoText2[b.risiko]}>{risikoText[b.risiko]}</span></div>
           <div><div className="text-[10px] text-muted-foreground">ETA</div>{fmt(b.eta)}</div>
@@ -263,15 +331,22 @@ function Detail({ b, alle, ms, status, setStatus }: { b: Bewertung; alle: Bewert
         </div>
         <div className="mt-2 text-xs text-muted-foreground">Recommended action: <span className="text-foreground">{b.aktion === "keine" ? "none" : b.aktion === "melden" ? "Inform warehouse" : "Rebook"}</span></div>
       </Feld>
-      <Feld titel="Reasoning" quelle="Rule" ms={ms}>{begruendung}</Feld>
-      <Feld titel="Decisive report" quelle="Rule" ms={ms}>
+      {a && r && (
+        <Feld titel="AI analysis" quelle="AI" ms={a.ms} modell={a.model + tok(a)}>
+          {r.analyse.grund} <span className="text-muted-foreground">({r.analyse.relevanteIds.join(", ") || "no relevant reports"}, +{r.analyse.verzoegerung} min)</span>
+        </Feld>
+      )}
+      <Feld titel="Reasoning" quelle={tx ? "AI" : "Rule"} ms={tx ? tx.call.ms : rm} modell={tx ? tx.call.model + tok(tx.call) : rModell}>
+        {tx?.begruendung || begruendung}
+      </Feld>
+      <Feld titel="Decisive report" quelle={a ? "AI" : "Rule"} ms={a ? a.ms : rm} modell={a ? a.model : rModell}>
         {b.ausschlaggebend ? b.ausschlaggebend.meldung.text : <span className="text-muted-foreground">No report affects this route.</span>}
       </Feld>
-      <Feld titel="Draft message to warehouse" quelle="Rule" ms={ms}>
-        <p className="whitespace-pre-line rounded-xl bg-muted p-3 text-[13px] leading-relaxed">{nachricht}</p>
+      <Feld titel="Draft message to warehouse" quelle={tx ? "AI" : "Rule"} ms={tx ? tx.call.ms : rm} modell={tx ? tx.call.model : rModell}>
+        <p className="whitespace-pre-line rounded-xl bg-muted p-3 text-[13px] leading-relaxed">{tx?.nachricht || nachricht}</p>
       </Feld>
       {b.aktion === "umbuchen" && (
-        <Feld titel="Rebooking request" quelle="Rule" ms={ms}>
+        <Feld titel="Rebooking request" quelle="Rule" ms={rm} modell={rModell}>
           <dl className="grid grid-cols-[110px_minmax(0,1fr)] gap-y-1 text-[13px]">
             <dt className="text-muted-foreground">Warehouse</dt><dd>{b.lager.name}</dd>
             <dt className="text-muted-foreground">Truck</dt><dd className="font-mono">{b.tour.kennzeichen}</dd>
@@ -286,7 +361,7 @@ function Detail({ b, alle, ms, status, setStatus }: { b: Bewertung; alle: Bewert
           )}
         </Feld>
       )}
-      <Feld titel="Driver info" quelle="Rule" ms={ms}>{fahrerinfo}</Feld>
+      <Feld titel="Driver info" quelle={tx ? "AI" : "Rule"} ms={tx ? tx.call.ms : rm} modell={tx ? tx.call.model : rModell}>{tx?.fahrerinfo || fahrerinfo}</Feld>
 
       {b.aktion !== "keine" && (
         <div className="flex items-center gap-2 px-4 py-4">

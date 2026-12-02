@@ -1,0 +1,118 @@
+// Server-only: Nebius Token Factory calls + rule evaluation for one tour.
+import type { Lager, Meldung, Tour } from "./onslot-data";
+import { bewerte, bewerteMit, findeTausch, neuerSlot, parseMeldung, type Aktion, type Risiko } from "./onslot-logic";
+
+const BASE = "https://api.tokenfactory.nebius.com/v1/";
+
+export type KiCall = { model: string; ms: number; promptTokens: number; completionTokens: number; totalTokens: number };
+export type CheckTourResult = {
+  tourId: string;
+  analyse: { relevanteIds: string[]; verzoegerung: number; grund: string; call: KiCall };
+  regel: {
+    fahrzeit: number; pause: number; eta: number; puffer: number; risiko: Risiko; aktion: Aktion;
+    sicherheitsregel: boolean; tauschTourId: string | null; neuerSlot: string | null; ms: number;
+  };
+  texte: { nachricht: string; begruendung: string; fahrerinfo: string; call: KiCall } | null;
+  quellen: Record<string, "KI" | "Regel">;
+};
+
+async function chat(model: string, system: string, user: string, maxTokens: number): Promise<{ json: Record<string, unknown>; call: KiCall }> {
+  const key = process.env["NEBIUS_API_KEY"];
+  if (!key) throw new Error("NEBIUS_API_KEY missing");
+  const t0 = performance.now();
+  const res = await fetch(`${BASE}chat/completions`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model,
+      temperature: 0,
+      max_tokens: maxTokens,
+      reasoning_effort: "low",
+      response_format: { type: "json_object" },
+      messages: [{ role: "system", content: system }, { role: "user", content: user }],
+    }),
+  });
+  const ms = Math.round(performance.now() - t0);
+  if (!res.ok) {
+    console.error("Nebius error", res.status, await res.text());
+    throw new Error(`Nebius ${res.status}`);
+  }
+  const body = (await res.json()) as {
+    choices?: { message?: { content?: string } }[];
+    usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+  };
+  const raw = body.choices?.[0]?.message?.content ?? "{}";
+  const match = /\{[\s\S]*\}/.exec(raw);
+  if (!match) console.error("Nebius: no JSON in content", model, JSON.stringify(body.choices?.[0]).slice(0, 300));
+  if (!match) throw new Error("Model returned no JSON");
+  const json = JSON.parse(match[0]) as Record<string, unknown>;
+  const u = body.usage ?? {};
+  return {
+    json,
+    call: { model, ms, promptTokens: u.prompt_tokens ?? 0, completionTokens: u.completion_tokens ?? 0, totalTokens: u.total_tokens ?? 0 },
+  };
+}
+
+export async function checkTour(input: { tour: Tour; lager: Lager; meldungen: Meldung[]; andereTouren: Tour[]; jetzt: number }): Promise<CheckTourResult> {
+  const { tour, lager, meldungen, andereTouren, jetzt } = input;
+  const fast = process.env["NEBIUS_MODEL_FAST"];
+  const text = process.env["NEBIUS_MODEL_TEXT"];
+  if (!fast || !text) throw new Error("Nebius model secrets missing");
+
+  // 1) AI: which reports affect the route, and the delay read from the text.
+  const a = await chat(
+    fast,
+    'Du prüfst Verkehrsmeldungen für eine Lkw-Route. Antworte NUR mit JSON: {"relevante_meldungen": [ids], "verzoegerung_min": Zahl, "grund": "kurzer Satz"}. Eine Meldung ist relevant, wenn sie eine Straße (inkl. Richtung) der Route betrifft. verzoegerung_min ist die Summe der Verzögerungen der relevanten Meldungen, aus dem Text gelesen.',
+    `Route: ${tour.route.join(", ")}\nMeldungen:\n${meldungen.map((m) => `${m.id}: ${m.text}`).join("\n")}`,
+    1500,
+  );
+  if (!Array.isArray(a.json["relevante_meldungen"])) throw new Error("Invalid AI analysis");
+  const ids = Array.isArray(a.json["relevante_meldungen"]) ? (a.json["relevante_meldungen"] as unknown[]).map(String) : [];
+  const relevanteIds = ids.filter((id) => meldungen.some((m) => m.id === id));
+  const verz = Number(a.json["verzoegerung_min"]);
+  const verzoegerung = Number.isFinite(verz) && verz >= 0 ? Math.round(verz) : 0;
+  const grund = typeof a.json["grund"] === "string" ? a.json["grund"] : "";
+
+  // 2) Rules (code, not AI). Safety rule overrides everything inside bewerteMit.
+  const t0 = performance.now();
+  const relevant = meldungen.filter((m) => relevanteIds.includes(m.id)).map(parseMeldung);
+  const b = bewerteMit(tour, lager, relevant, verzoegerung, jetzt);
+  const parsedAll = meldungen.map(parseMeldung);
+  const andere = andereTouren.map((o) => bewerte(o, parsedAll, jetzt));
+  const tausch = b.aktion === "umbuchen" ? findeTausch(b, [b, ...andere]) : undefined;
+  const slot = neuerSlot(b) ?? null;
+  const regelMs = Math.round((performance.now() - t0) * 100) / 100;
+
+  // 3) Texts only for high risk.
+  let texte: CheckTourResult["texte"] = null;
+  if (b.risiko === "hoch") {
+    const neu = tausch ? `${tausch.tour.slotBeginn}–${tausch.tour.slotEnde} (Tausch mit ${tausch.tour.kennzeichen})` : slot ?? "kein freier Slot";
+    try {
+    const r = await chat(
+      text,
+      'Du schreibst für eine Spedition auf Deutsch. Antworte NUR mit JSON: {"nachricht_lager": "...", "begruendung_umbuchung": "...", "fahrerinfo": "..."}. Erfinde keine Zahlen, nutze nur die gegebenen Fakten.',
+      `Lkw ${tour.kennzeichen} (${tour.ladung}), Fahrer ${tour.fahrer}, Lager ${lager.name}. Gebuchter Slot ${tour.slotBeginn}–${tour.slotEnde}. ETA ${Math.floor(b.eta / 60)}:${String(Math.round(b.eta) % 60).padStart(2, "0")}, Puffer ${b.puffer} min, Verzögerung ${verzoegerung} min, Pflichtpause ${b.pause} min. Sicherheitsregel aktiv: ${b.sicherheitsregel ? "ja (Slot nur ohne Pflichtpause erreichbar)" : "nein"}. Neuer Slot: ${neu}. Grund laut Analyse: ${grund}`,
+      2000,
+    );
+    const s = (k: string) => (typeof r.json[k] === "string" ? (r.json[k] as string) : "");
+    texte = { nachricht: s("nachricht_lager"), begruendung: s("begruendung_umbuchung"), fahrerinfo: s("fahrerinfo"), call: r.call };
+    } catch (e) {
+      console.error("check-tour: text step failed, using rule texts", e);
+    }
+  }
+
+  return {
+    tourId: tour.id,
+    analyse: { relevanteIds, verzoegerung, grund, call: a.call },
+    regel: {
+      fahrzeit: b.fahrzeit, pause: b.pause, eta: b.eta, puffer: b.puffer, risiko: b.risiko, aktion: b.aktion,
+      sicherheitsregel: b.sicherheitsregel, tauschTourId: tausch?.tour.id ?? null, neuerSlot: slot, ms: regelMs,
+    },
+    texte,
+    quellen: {
+      relevante_meldungen: "KI", verzoegerung: "KI", grund: "KI",
+      eta: "Regel", puffer: "Regel", pause: "Regel", risiko: "Regel", aktion: "Regel", sicherheitsregel: "Regel", tausch: "Regel", neuer_slot: "Regel",
+      ...(texte ? { nachricht: "KI" as const, begruendung: "KI" as const, fahrerinfo: "KI" as const } : {}),
+    },
+  };
+}

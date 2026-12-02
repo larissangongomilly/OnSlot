@@ -45,9 +45,14 @@ export type Bewertung = {
 
 export function bewerte(tour: Tour, meldungen: ParsedMeldung[], jetzt: number): Bewertung {
   const lager = LAGER.find((l) => l.id === tour.lagerId)!;
-  const fahrzeit = (tour.restKm / KMH) * 60;
   const relevant = meldungen.filter((p) => p.strassen.some((s) => tour.route.includes(s)));
   const verzoegerung = relevant.reduce((s, p) => s + p.minuten, 0);
+  return bewerteMit(tour, lager, relevant, verzoegerung, jetzt);
+}
+
+/** Same rule logic, but relevance and delay come from outside (e.g. the AI step). */
+export function bewerteMit(tour: Tour, lager: Lager, relevant: ParsedMeldung[], verzoegerung: number, jetzt: number): Bewertung {
+  const fahrzeit = (tour.restKm / KMH) * 60;
   const pause = fahrzeit + verzoegerung > tour.lenkzeitRestMin ? PAUSE_MIN : 0;
   const eta = jetzt + fahrzeit + verzoegerung + pause;
   const ende = toMin(tour.slotEnde);
@@ -76,4 +81,10 @@ export function findeTausch(b: Bewertung, alle: Bewertung[]): Bewertung | undefi
 
 export function neuerSlot(b: Bewertung): string | undefined {
   return b.lager.freieSlots.find((s) => toMin(s) >= b.eta);
+}
+
+/** Loose pre-filter: could this report touch the tour's route at all (same road number)? */
+export function koenntBetreffen(tour: Tour, m: Meldung): boolean {
+  const roads = new Set(tour.route.map((r) => r.split(" ")[0]));
+  return parseMeldung(m).strassen.some((s) => roads.has(s.split(" ")[0]));
 }

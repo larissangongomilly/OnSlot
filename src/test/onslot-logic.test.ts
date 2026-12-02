@@ -36,3 +36,12 @@ describe("OnSlot Prüflogik", () => {
     expect(bewerte(t("T4"), [], jetzt).risiko).toBe("niedrig");
   });
 });
+
+describe("Vorfilter für check-tour", () => {
+  it("nur Touren mit gleicher Straße gelten als möglicherweise betroffen", async () => {
+    const { koenntBetreffen } = await import("@/lib/onslot-logic");
+    const m1 = MELDUNGEN[0]!; // A10 South
+    expect(koenntBetreffen(t("T1"), m1)).toBe(true);
+    expect(koenntBetreffen(t("T4"), m1)).toBe(false);
+  });
+});
