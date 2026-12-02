@@ -20,7 +20,7 @@ export const checkTourFn = createServerFn({ method: "POST" })
   .inputValidator((d) => schema.parse(d))
   .handler(async ({ data }) => checkTour(data));
 
-/** Second step of check-tour: German AI texts, only for high risk. */
+/** Second step of check-tour: English AI texts, only for high risk. */
 export const checkTourTexteFn = createServerFn({ method: "POST" })
   .inputValidator((d) =>
     schema.extend({

@@ -32,7 +32,7 @@ use the editor.
 ## OnSlot rules
 - Slot check logic lives in src/lib/onslot-logic.ts (pure, tested); shared by the server and the frontend offline fallback.
 - "check-tour" is a TanStack server function (src/lib/check-tour.functions.ts → check-tour.server.ts), not a Supabase Edge Function: AI (Nebius, secrets NEBIUS_API_KEY / NEBIUS_MODEL_FAST / NEBIUS_MODEL_TEXT) only picks relevant reports + delay and writes texts for high risk; all numbers come from rule code.
-- Frontend calls check-tour only for tours a new report could touch (koenntBetreffen), caches by tour + candidate report ids, and falls back to local rules with "Offline-Modus" on error or >8 s. High-risk texts are a separate call (checkTourTexteFn) with its own 8 s budget; failure keeps rule texts. Model thinking is disabled (chat_template_kwargs) to stay under 8 s.
+- Frontend calls check-tour only for tours a new report could touch (koenntBetreffen), caches by tour + candidate report ids, and falls back to local rules with "Offline mode" on error or >8 s. High-risk texts are a separate call (checkTourTexteFn) with its own 8 s budget; failure keeps rule texts. Model thinking is disabled (chat_template_kwargs) to stay under 8 s.
 - Synthetic data in src/lib/onslot-data.ts; simulated "now" is LAGEZEIT so SSR and client render the same.
 - MapLibre (OpenFreeMap dark style, 3D building extrusions, pitched view) is imported dynamically inside TruckMap useEffect behind ClientOnly, with setWorkerUrl for Vite; keyless, no Google setup needed.
 - Every detail field shows a source label ("KI" or "Regel") plus model name and ms; labels now read "AI"/"Rule" since UI is English.

@@ -1,6 +1,6 @@
 // Server-only: Nebius Token Factory calls + rule evaluation for one tour.
 import type { Lager, Meldung, Tour } from "./onslot-data";
-import { bewerte, bewerteMit, findeTausch, neuerSlot, parseMeldung, type Aktion, type Risiko } from "./onslot-logic";
+import { bewerte, bewerteMit, fmt, findeTausch, neuerSlot, parseMeldung, type Aktion, type Risiko } from "./onslot-logic";
 
 const BASE = "https://api.tokenfactory.nebius.com/v1/";
 
@@ -76,8 +76,8 @@ export async function checkTour(input: CheckInput): Promise<CheckTourResult> {
   if (!fast) throw new Error("NEBIUS_MODEL_FAST missing");
   const a = await chat(
     fast,
-    'Du prüfst Verkehrsmeldungen für eine Lkw-Route. Antworte NUR mit JSON: {"relevante_meldungen": ["M1", ...] (nur Meldungs-IDs), "verzoegerung_min": Zahl, "grund": "kurzer Satz"}. Eine Meldung ist relevant, wenn sie eine Straße (inkl. Richtung) der Route betrifft. verzoegerung_min ist die Summe der Verzögerungen der relevanten Meldungen, aus dem Text gelesen. Antworte sofort, ohne lange Überlegung.',
-    `Route: ${tour.route.join(", ")}\nMeldungen:\n${meldungen.map((m) => `${m.id}: ${m.text}`).join("\n")}`,
+    'You check traffic reports for a truck route. Reply ONLY with JSON: {"relevante_meldungen": ["M1", ...] (report IDs only), "verzoegerung_min": number, "grund": "short sentence in English"}. A report is relevant if it affects a road (including direction) of the route. verzoegerung_min is the sum of the delays of the relevant reports, read from the text. Reply immediately, without long deliberation.',
+    `Route: ${tour.route.join(", ")}\nReports:\n${meldungen.map((m) => `${m.id}: ${m.text}`).join("\n")}`,
     1500,
   );
   if (!Array.isArray(a.json["relevante_meldungen"])) throw new Error("Invalid AI analysis");
@@ -101,18 +101,22 @@ export async function checkTour(input: CheckInput): Promise<CheckTourResult> {
   };
 }
 
-/** Step 3 (own request, own 8 s budget): German texts for high risk, text model. */
+/** Step 3 (own request, own 8 s budget): English texts for high risk, text model. */
 export async function checkTourTexte(input: CheckInput & { analyse: Omit<Analyse, "call"> }): Promise<NonNullable<CheckTourResult["texte"]>> {
   const text = process.env["NEBIUS_MODEL_TEXT"];
   if (!text) throw new Error("NEBIUS_MODEL_TEXT missing");
   const { tour, lager, analyse } = input;
   const { b, tausch, slot } = regeln(input, analyse.relevanteIds, analyse.verzoegerung);
   if (b.risiko !== "hoch") throw new Error("Texts only for high risk");
-  const neu = tausch ? `${tausch.tour.slotBeginn}–${tausch.tour.slotEnde} (Tausch mit ${tausch.tour.kennzeichen})` : slot ?? "kein freier Slot";
+  const t12 = (hhmm: string) => {
+    const [h = 0, m = 0] = hhmm.split(":").map(Number);
+    return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h >= 12 ? "pm" : "am"}`;
+  };
+  const neu = tausch ? `${t12(tausch.tour.slotBeginn)}–${t12(tausch.tour.slotEnde)} (swap with ${tausch.tour.kennzeichen})` : slot ? t12(slot) : "no free slot";
   const r = await chat(
     text,
-    'Du schreibst für eine Spedition auf Deutsch. Antworte NUR mit JSON: {"nachricht_lager": "...", "begruendung_umbuchung": "...", "fahrerinfo": "..."}. Erfinde keine Zahlen, nutze nur die gegebenen Fakten. Antworte sofort, ohne lange Überlegung.',
-    `Lkw ${tour.kennzeichen} (${tour.ladung}), Fahrer ${tour.fahrer}, Lager ${lager.name}. Gebuchter Slot ${tour.slotBeginn}–${tour.slotEnde}. ETA ${Math.floor(b.eta / 60)}:${String(Math.round(b.eta) % 60).padStart(2, "0")}, Puffer ${b.puffer} min, Verzögerung ${analyse.verzoegerung} min, Pflichtpause ${b.pause} min. Sicherheitsregel aktiv: ${b.sicherheitsregel ? "ja (Slot nur ohne Pflichtpause erreichbar)" : "nein"}. Neuer Slot: ${neu}. Grund laut Analyse: ${analyse.grund}`,
+    'You write for a logistics company in English. Use 12-hour English time format (e.g. "4:30 pm"), never "Uhr". Reply ONLY with JSON: {"nachricht_lager": "message to the warehouse", "begruendung_umbuchung": "reason for rebooking", "fahrerinfo": "info for the driver"}. Do not invent numbers, use only the given facts. Reply immediately, without long deliberation.',
+    `Truck ${tour.kennzeichen} (${tour.ladung}), driver ${tour.fahrer}, warehouse ${lager.name}. Booked slot ${t12(tour.slotBeginn)}–${t12(tour.slotEnde)}. ETA ${t12(fmt(b.eta))}, buffer ${b.puffer} min, delay ${analyse.verzoegerung} min, mandatory break ${b.pause} min. Safety rule active: ${b.sicherheitsregel ? "yes (slot only reachable without the mandatory break)" : "no"}. New slot: ${neu}. Reason from analysis: ${analyse.grund}`,
     2000,
   );
   const s = (k: string) => (typeof r.json[k] === "string" ? (r.json[k] as string) : "");

@@ -143,7 +143,7 @@ function Index() {
         </div>
         <div className="ml-auto grid grid-cols-5 gap-2">
           <Kpi label="Current time" wert={LAGEZEIT} />
-          {offline && <Kpi label="Mode" wert="Offline-Modus" tooltip="check-tour failed or took longer than 8 s; local rules are used." />}
+          {offline && <Kpi label="Mode" wert="Offline mode" tooltip="check-tour failed or took longer than 8 s; local rules are used." />}
           <Kpi label="Risks detected" wert={String(risiken)} />
           <Kpi label="Rebookings prepared" wert={String(vorbereitet)} />
           <Kpi label="Rebookings confirmed" wert={String(bestaetigt)} />
@@ -321,7 +321,7 @@ function Detail({ b, alle, ms, ki, status, setStatus }: { b: Bewertung; alle: Be
 
       <div className="mx-3 mb-1 flex items-center gap-2 text-[11px] text-muted-foreground">
         {ki?.loading ? <span>AI check running…</span>
-          : ki?.offline ? <span className="rounded-full bg-risk-mid/15 px-2 py-0.5 font-semibold text-risk-mid">Offline-Modus</span>
+          : ki?.offline ? <span className="rounded-full bg-risk-mid/15 px-2 py-0.5 font-semibold text-risk-mid">Offline mode</span>
           : r ? <span className="rounded-full bg-risk-low/15 px-2 py-0.5 font-semibold text-risk-low">Checked by check-tour</span>
           : <span>Local rules (no new report on this route)</span>}
       </div>
@@ -333,7 +333,7 @@ function Detail({ b, alle, ms, ki, status, setStatus }: { b: Bewertung; alle: Be
             <div className="mb-1 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-risk-mid">
               Safety rule active <span className="ml-auto rounded-full bg-primary/10 px-2 font-mono text-[10px] text-primary">Rule</span>
             </div>
-            <span className="font-medium">Pausenpflicht nach EU-Lenkzeitregeln, Slot wird nicht durch Pausenverzicht erzwungen</span>
+            <span className="font-medium">Mandatory break under EU driving time rules, slot is not forced by skipping the break</span>
           </div>
         </div>
       )}
