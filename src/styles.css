@@ -69,6 +69,10 @@
   --color-panel: var(--panel);
   --color-brand-glow: var(--brand-glow);
   --shadow-brand: var(--shadow-brand);
+  --color-brand-green: var(--brand-green);
+  --color-brand-green-bright: var(--brand-green-bright);
+  --color-brand-green-deep: var(--brand-green-deep);
+  --shadow-brand-green: var(--shadow-brand-green);
   --font-sans: "Sora", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Sora", ui-sans-serif, system-ui, sans-serif;
   --color-sidebar: var(--sidebar);
@@ -105,6 +109,10 @@
   --ring: oklch(0.55 0.19 258);
   --brand-glow: oklch(0.62 0.16 240);
   --shadow-brand: 0 6px 18px -6px color-mix(in oklab, var(--primary) 45%, transparent);
+  --brand-green: oklch(0.68 0.17 148);
+  --brand-green-bright: oklch(0.79 0.17 128);
+  --brand-green-deep: oklch(0.5 0.14 156);
+  --shadow-brand-green: 0 6px 18px -6px color-mix(in oklab, var(--brand-green) 55%, transparent);
   --risk-low: oklch(0.64 0.16 150);
   --risk-mid: oklch(0.76 0.16 70);
   --risk-high: oklch(0.6 0.21 35);

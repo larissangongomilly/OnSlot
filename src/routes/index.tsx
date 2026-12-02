@@ -71,12 +71,16 @@ function Index() {
     <div className="flex h-screen min-w-[1200px] flex-col bg-background text-foreground">
       <header className="flex items-center gap-8 px-5 py-3">
         <div className="flex items-center gap-3">
-          <div className="grid size-10 place-items-center rounded-2xl bg-linear-to-br from-primary to-brand-glow shadow-brand">
-            <span className="size-3.5 rounded-full border-[3px] border-primary-foreground" />
+          <div className="grid size-11 place-items-center rounded-[15px] bg-linear-to-br from-brand-green-bright via-brand-green to-brand-green-deep shadow-brand-green">
+            <svg viewBox="0 0 24 24" className="size-5 text-primary-foreground" aria-hidden="true">
+              <rect x="4" y="5.4" width="10" height="3.4" rx="1.7" fill="currentColor" opacity="0.62" />
+              <rect x="4" y="10.3" width="16" height="3.4" rx="1.7" fill="currentColor" />
+              <rect x="4" y="15.2" width="12.5" height="3.4" rx="1.7" fill="currentColor" opacity="0.82" />
+            </svg>
           </div>
           <div className="leading-tight">
             <h1 className="text-2xl font-semibold tracking-tight">
-              On<span className="bg-linear-to-r from-primary to-brand-glow bg-clip-text text-transparent">Slot</span>
+              On<span className="bg-linear-to-r from-brand-green to-brand-green-deep bg-clip-text text-transparent">Slot</span>
             </h1>
             <span className="text-[11px] font-medium uppercase tracking-[0.2em] whitespace-nowrap text-muted-foreground">Slot Control Center</span>
           </div>
