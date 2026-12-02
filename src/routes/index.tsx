@@ -69,9 +69,9 @@ function Index() {
 
   return (
     <div className="flex h-screen min-w-[1200px] flex-col bg-background text-foreground">
-      <header className="flex items-center gap-8 border-b border-border px-5 py-3">
+      <header className="flex items-center gap-8 px-5 py-3">
         <div className="flex items-center gap-3">
-          <div className="grid size-10 place-items-center rounded-md bg-linear-to-br from-primary to-brand-glow shadow-brand">
+          <div className="grid size-10 place-items-center rounded-2xl bg-linear-to-br from-primary to-brand-glow shadow-brand">
             <span className="size-3.5 rounded-full border-[3px] border-primary-foreground" />
           </div>
           <div className="leading-tight">
@@ -81,7 +81,7 @@ function Index() {
             <span className="text-[11px] font-medium uppercase tracking-[0.2em] text-muted-foreground">Slot Control Center</span>
           </div>
         </div>
-        <div className="ml-auto grid grid-cols-5 gap-px overflow-hidden rounded border border-border bg-border">
+        <div className="ml-auto grid grid-cols-5 gap-2">
           <Kpi label="Current time" wert={LAGEZEIT} />
           <Kpi label="Risks detected" wert={String(risiken)} />
           <Kpi label="Rebookings prepared" wert={String(vorbereitet)} />
@@ -94,17 +94,17 @@ function Index() {
         </div>
       </header>
 
-      <main className="grid min-h-0 flex-1 grid-cols-[340px_minmax(0,1fr)_420px]">
-        <section className="flex min-h-0 flex-col border-r border-border">
+      <main className="grid min-h-0 flex-1 grid-cols-[340px_minmax(0,1fr)_420px] gap-3 px-3 pb-3">
+        <section className="glass flex min-h-0 flex-col overflow-hidden">
           <PanelTitel>Tours ({bewertungen.length})</PanelTitel>
-          <ul className="min-h-0 flex-1 overflow-y-auto">
+          <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
             {bewertungen.map((b) => (
               <li key={b.tour.id}>
                 <button
                   onClick={() => setSelected(b.tour.id)}
-                  className={`grid w-full grid-cols-[12px_minmax(0,1fr)_auto] items-center gap-3 border-b border-border px-4 py-3 text-left transition-colors hover:bg-accent ${b.tour.id === selected ? "bg-accent" : ""}`}
+                  className={`grid w-full grid-cols-[12px_minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-4 py-3 text-left transition-colors hover:bg-accent ${b.tour.id === selected ? "bg-accent" : ""}`}
                 >
-                  <span className={`size-3 rounded-full ${risikoBg[b.risiko]}`} aria-label={`Risk ${risikoText[b.risiko]}`} />
+                  <span className={`size-3 rounded-full ${risikoBg[b.risiko]} shadow-[0_0_12px_currentColor] ${risikoText2[b.risiko]}`} aria-label={`Risk ${risikoText[b.risiko]}`} />
                   <span className="min-w-0">
                     <span className="block truncate font-mono text-sm">{b.tour.id} · {b.tour.kennzeichen}</span>
                     <span className="block truncate text-xs text-muted-foreground">{b.lager.name}</span>
@@ -123,33 +123,33 @@ function Index() {
           </ul>
         </section>
 
-        <section className="grid min-h-0 grid-rows-[minmax(0,3fr)_minmax(0,2fr)]">
-          <div className="relative border-b border-border">
-            <ClientOnly fallback={<div className="h-full w-full bg-muted" />}>
+        <section className="grid min-h-0 grid-rows-[minmax(0,3fr)_minmax(0,2fr)] gap-3">
+          <div className="glass relative overflow-hidden p-1">
+            <ClientOnly fallback={<div className="h-full w-full rounded-[1.25rem] bg-muted" />}>
               <TruckMap bewertungen={bewertungen} selected={selected} onSelect={setSelected} />
             </ClientOnly>
           </div>
-          <div className="flex min-h-0 flex-col">
-            <div className="flex items-center justify-between border-b border-border px-4 py-2">
+          <div className="glass flex min-h-0 flex-col overflow-hidden">
+            <div className="flex items-center justify-between px-4 py-2.5">
               <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                 Traffic reports ({anzahl}/{MELDUNGEN.length})
               </h2>
               <button
                 onClick={abspielen}
                 disabled={laeuft}
-                className="rounded bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+                className="rounded-full bg-linear-to-r from-primary to-brand-glow px-4 py-1.5 text-sm font-medium text-primary-foreground shadow-brand transition-colors hover:bg-primary/90 disabled:opacity-50"
               >
                 {laeuft ? "Playing …" : "Play live situation"}
               </button>
             </div>
-            <ol className="min-h-0 flex-1 overflow-y-auto">
+            <ol className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 pb-3">
               {anzahl === 0 && (
                 <li className="px-4 py-6 text-sm text-muted-foreground">No reports yet. Start the live situation.</li>
               )}
               {MELDUNGEN.slice(0, anzahl).map(parseMeldung).reverse().map((p) => {
                 const betroffen = bewertungen.filter((b) => b.meldungen.some((m) => m.meldung.id === p.meldung.id));
                 return (
-                  <li key={p.meldung.id} className="grid grid-cols-[52px_minmax(0,1fr)] gap-3 border-b border-border px-4 py-2.5 animate-in fade-in slide-in-from-top-1">
+                  <li key={p.meldung.id} className="grid grid-cols-[52px_minmax(0,1fr)] gap-3 rounded-xl bg-muted/50 px-4 py-2.5 animate-report-pop">
                     <span className="font-mono text-xs text-muted-foreground">{p.meldung.zeit}</span>
                     <div className="min-w-0">
                       <p className="text-sm">{p.meldung.text}</p>
@@ -164,7 +164,7 @@ function Index() {
           </div>
         </section>
 
-        <aside className="min-h-0 overflow-y-auto border-l border-border bg-panel">
+        <aside className="glass min-h-0 overflow-y-auto">
           <Detail
             key={aktuell.tour.id}
             b={aktuell}
@@ -181,7 +181,7 @@ function Index() {
 
 function Kpi({ label, wert, tooltip }: { label: string; wert: string; tooltip?: string }) {
   return (
-    <div className="min-w-[130px] bg-background px-4 py-2" title={tooltip}>
+    <div className="glass min-w-[130px] px-4 py-2" title={tooltip}>
       <div className="flex items-center gap-1 text-[10px] uppercase tracking-widest text-muted-foreground">
         {label}
         {tooltip && <span className="cursor-help rounded-full border border-border px-1 text-[9px]" aria-label={tooltip}>i</span>}
@@ -192,16 +192,16 @@ function Kpi({ label, wert, tooltip }: { label: string; wert: string; tooltip?: 
 }
 
 function PanelTitel({ children }: { children: ReactNode }) {
-  return <h2 className="border-b border-border px-4 py-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">{children}</h2>;
+  return <h2 className="px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">{children}</h2>;
 }
 
 function Feld({ titel, quelle, ms, children }: { titel: string; quelle: "AI" | "Rule"; ms: number; children: ReactNode }) {
   const hydrated = useHydrated();
   return (
-    <div className="border-b border-border px-4 py-3">
+    <div className="mx-2 my-1.5 rounded-xl bg-muted/30 px-3 py-3">
       <div className="mb-1 flex items-center gap-2">
         <span className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">{titel}</span>
-        <span className="ml-auto rounded-sm border border-border px-1.5 font-mono text-[10px] text-primary">{quelle}</span>
+        <span className="ml-auto rounded-full bg-primary/10 px-2 font-mono text-[10px] text-primary">{quelle}</span>
         <span className="font-mono text-[10px] text-muted-foreground">{MODELL} · {hydrated ? ms.toFixed(2) : "–"} ms</span>
       </div>
       <div className="text-sm">{children}</div>
@@ -241,20 +241,20 @@ function Detail({ b, alle, ms, status, setStatus }: { b: Bewertung; alle: Bewert
 
   return (
     <div>
-      <div className="flex items-center gap-3 border-b border-border px-4 py-3">
+      <div className="flex items-center gap-3 px-4 py-4">
         <div className="min-w-0">
           <div className="truncate font-mono text-base">{b.tour.id} · {b.tour.kennzeichen}</div>
           <div className="truncate text-xs text-muted-foreground">{b.tour.fahrer} · {b.tour.ladung}</div>
         </div>
-        <span className={`ml-auto shrink-0 rounded-sm px-2 py-1 text-xs font-semibold text-background ${risikoBg[b.risiko]}`}>
+        <span className={`ml-auto shrink-0 rounded-full px-3 py-1 text-xs font-semibold text-background ${risikoBg[b.risiko]}`}>
           Risk {risikoText[b.risiko]}
         </span>
       </div>
 
       {b.sicherheitsregel && (
-        <div className="border-b border-border bg-destructive/15 px-4 py-3 text-sm">
+        <div className="mx-3 my-2 rounded-xl bg-destructive/15 px-4 py-3 text-sm">
           <div className="mb-1 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-risk-high">
-            Safety rule active <span className="ml-auto rounded-sm border border-border px-1.5 font-mono text-[10px] text-primary">Rule</span>
+            Safety rule active <span className="ml-auto rounded-full bg-primary/10 px-2 font-mono text-[10px] text-primary">Rule</span>
           </div>
           Mandatory break under EU driving-time rules; the slot will not be forced by skipping the break.
         </div>
@@ -273,7 +273,7 @@ function Detail({ b, alle, ms, status, setStatus }: { b: Bewertung; alle: Bewert
         {b.ausschlaggebend ? b.ausschlaggebend.meldung.text : <span className="text-muted-foreground">No report affects this route.</span>}
       </Feld>
       <Feld titel="Draft message to warehouse" quelle="Rule" ms={ms}>
-        <p className="whitespace-pre-line rounded-sm bg-background p-3 text-[13px] leading-relaxed">{nachricht}</p>
+        <p className="whitespace-pre-line rounded-xl bg-background/60 p-3 text-[13px] leading-relaxed">{nachricht}</p>
       </Feld>
       {b.aktion === "umbuchen" && (
         <Feld titel="Rebooking request" quelle="Rule" ms={ms}>
@@ -286,7 +286,7 @@ function Detail({ b, alle, ms, status, setStatus }: { b: Bewertung; alle: Bewert
           </dl>
           {tausch && (
             <p className="mt-2 text-xs text-muted-foreground">
-              Swap proposal: {tausch.tour.kennzeichen} (ETA {fmt(tausch.eta)}) takes slot {b.tour.slotBeginn}–{b.tour.slotEnde} mit {toMin(b.tour.slotEnde) - Math.round(tausch.eta)} min buffer.
+              Swap proposal: {tausch.tour.kennzeichen} (ETA {fmt(tausch.eta)}) takes slot {b.tour.slotBeginn}–{b.tour.slotEnde} with {toMin(b.tour.slotEnde) - Math.round(tausch.eta)} min buffer.
             </p>
           )}
         </Feld>
@@ -297,10 +297,10 @@ function Detail({ b, alle, ms, status, setStatus }: { b: Bewertung; alle: Bewert
         <div className="flex items-center gap-2 px-4 py-4">
           {status === "offen" ? (
             <>
-              <button onClick={() => setStatus("bestaetigt")} className="rounded bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+              <button onClick={() => setStatus("bestaetigt")} className="rounded-full bg-linear-to-r from-primary to-brand-glow px-5 py-2 text-sm shadow-brand font-medium text-primary-foreground hover:bg-primary/90">
                 Confirm and send
               </button>
-              <button onClick={() => setStatus("verworfen")} className="rounded border border-input px-4 py-2 text-sm hover:bg-accent">
+              <button onClick={() => setStatus("verworfen")} className="rounded-full bg-muted px-5 py-2 text-sm hover:bg-accent">
                 Discard
               </button>
             </>
