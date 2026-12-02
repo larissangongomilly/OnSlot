@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { TruckMap } from "@/components/TruckMap";
 import { useServerFn } from "@tanstack/react-start";
 import { LAGER, LAGEZEIT, MELDUNGEN, TOUREN } from "@/lib/onslot-data";
-import { checkTourFn } from "@/lib/check-tour.functions";
+import { checkTourFn, checkTourTexteFn } from "@/lib/check-tour.functions";
 import type { CheckTourResult } from "@/lib/check-tour.server";
 import {
   bewerte, findeTausch, fmt, koenntBetreffen, KOSTEN_PRO_UMBUCHUNG, neuerSlot, parseMeldung, toMin,
@@ -48,6 +48,7 @@ function Index() {
   const [cache, setCache] = useState<Record<string, Cache>>({});
   const cacheRef = useRef<Record<string, Cache>>({});
   const check = useServerFn(checkTourFn);
+  const texte = useServerFn(checkTourTexteFn);
 
   // After each new report: call check-tour only for tours the report could affect; cache per (tour, candidate reports).
   useEffect(() => {
@@ -64,13 +65,23 @@ function Index() {
       };
       put({ key, loading: true });
       const lager = LAGER.find((l) => l.id === t.lagerId)!;
-      const timeout = new Promise<never>((_, rej) => setTimeout(() => rej(new Error("timeout")), TIMEOUT_MS));
-      Promise.race([
-        check({ data: { tour: t, lager, meldungen: arrived.filter((m) => koenntBetreffen(t, m)), andereTouren: TOUREN.filter((o) => o.id !== t.id), jetzt } }),
-        timeout,
-      ])
-        .then((result) => put({ key, result }))
-        .catch(() => put({ key, offline: true }));
+      const mitTimeout = <T,>(p: Promise<T>) =>
+        Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error("timeout")), TIMEOUT_MS))]);
+      const input = { tour: t, lager, meldungen: arrived.filter((m) => koenntBetreffen(t, m)), andereTouren: TOUREN.filter((o) => o.id !== t.id), jetzt };
+      mitTimeout(check({ data: input }))
+        .then((result) => {
+          put({ key, result });
+          if (result.regel.risiko !== "hoch") return;
+          const { relevanteIds, verzoegerung, grund } = result.analyse;
+          // Texts are optional: on error/timeout the rule texts stay.
+          mitTimeout(texte({ data: { ...input, analyse: { relevanteIds, verzoegerung, grund } } }))
+            .then((tx) => put({ key, result: { ...result, texte: tx, quellen: { ...result.quellen, nachricht: "KI", begruendung: "KI", fahrerinfo: "KI" } } }))
+            .catch((e) => console.warn("check-tour texts unavailable", e));
+        })
+        .catch((e) => {
+          console.warn("check-tour failed, offline mode", e);
+          put({ key, offline: true });
+        });
     }
   }, [anzahl, check, jetzt]);
 

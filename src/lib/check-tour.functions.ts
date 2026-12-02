@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { checkTour } from "./check-tour.server";
+import { checkTour, checkTourTexte } from "./check-tour.server";
 
 const tour = z.object({
   id: z.string(), kennzeichen: z.string(), fahrer: z.string(), ladung: z.string(), lagerId: z.string(),
@@ -19,3 +19,12 @@ const schema = z.object({
 export const checkTourFn = createServerFn({ method: "POST" })
   .inputValidator((d) => schema.parse(d))
   .handler(async ({ data }) => checkTour(data));
+
+/** Second step of check-tour: German AI texts, only for high risk. */
+export const checkTourTexteFn = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    schema.extend({
+      analyse: z.object({ relevanteIds: z.array(z.string()).max(50), verzoegerung: z.number(), grund: z.string().max(500) }),
+    }).parse(d),
+  )
+  .handler(async ({ data }) => checkTourTexte(data));
