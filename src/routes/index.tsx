@@ -78,7 +78,7 @@ function Index() {
             <h1 className="text-2xl font-semibold tracking-tight">
               On<span className="bg-linear-to-r from-primary to-brand-glow bg-clip-text text-transparent">Slot</span>
             </h1>
-            <span className="text-[11px] font-medium uppercase tracking-[0.2em] text-muted-foreground">Slot Control Center</span>
+            <span className="text-[11px] font-medium uppercase tracking-[0.2em] whitespace-nowrap text-muted-foreground">Slot Control Center</span>
           </div>
         </div>
         <div className="ml-auto grid grid-cols-5 gap-2">
@@ -94,7 +94,7 @@ function Index() {
         </div>
       </header>
 
-      <main className="grid min-h-0 flex-1 grid-cols-[340px_minmax(0,1fr)_420px] gap-3 px-3 pb-3">
+      <main className="grid min-h-0 flex-1 grid-cols-[320px_minmax(0,1fr)_400px] gap-3 px-3 pb-3">
         <section className="glass flex min-h-0 flex-col overflow-hidden">
           <PanelTitel>Tours ({bewertungen.length})</PanelTitel>
           <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
@@ -123,13 +123,11 @@ function Index() {
           </ul>
         </section>
 
-        <section className="grid min-h-0 grid-rows-[minmax(0,3fr)_minmax(0,2fr)] gap-3">
-          <div className="glass relative overflow-hidden p-1">
-            <ClientOnly fallback={<div className="h-full w-full rounded-[1.25rem] bg-muted" />}>
-              <TruckMap bewertungen={bewertungen} selected={selected} onSelect={setSelected} />
-            </ClientOnly>
-          </div>
-          <div className="glass flex min-h-0 flex-col overflow-hidden">
+        <section className="glass relative min-h-0 overflow-hidden">
+          <ClientOnly fallback={<div className="h-full w-full bg-muted" />}>
+            <TruckMap bewertungen={bewertungen} selected={selected} onSelect={setSelected} />
+          </ClientOnly>
+          <div className="glass absolute bottom-3 left-3 flex max-h-[45%] w-[360px] flex-col overflow-hidden">
             <div className="flex items-center justify-between px-4 py-2.5">
               <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                 Traffic reports ({anzahl}/{MELDUNGEN.length})
@@ -142,7 +140,7 @@ function Index() {
                 {laeuft ? "Playing …" : "Play live situation"}
               </button>
             </div>
-            <ol className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 pb-3">
+            <ol className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 pb-3" aria-live="polite">
               {anzahl === 0 && (
                 <li className="px-4 py-6 text-sm text-muted-foreground">No reports yet. Start the live situation.</li>
               )}
@@ -246,7 +244,7 @@ function Detail({ b, alle, ms, status, setStatus }: { b: Bewertung; alle: Bewert
           <div className="truncate font-mono text-base">{b.tour.id} · {b.tour.kennzeichen}</div>
           <div className="truncate text-xs text-muted-foreground">{b.tour.fahrer} · {b.tour.ladung}</div>
         </div>
-        <span className={`ml-auto shrink-0 rounded-full px-3 py-1 text-xs font-semibold text-background ${risikoBg[b.risiko]}`}>
+        <span className={`ml-auto shrink-0 rounded-full px-3 py-1 text-xs font-semibold text-primary-foreground ${risikoBg[b.risiko]}`}>
           Risk {risikoText[b.risiko]}
         </span>
       </div>
@@ -273,7 +271,7 @@ function Detail({ b, alle, ms, status, setStatus }: { b: Bewertung; alle: Bewert
         {b.ausschlaggebend ? b.ausschlaggebend.meldung.text : <span className="text-muted-foreground">No report affects this route.</span>}
       </Feld>
       <Feld titel="Draft message to warehouse" quelle="Rule" ms={ms}>
-        <p className="whitespace-pre-line rounded-xl bg-background/60 p-3 text-[13px] leading-relaxed">{nachricht}</p>
+        <p className="whitespace-pre-line rounded-xl bg-muted p-3 text-[13px] leading-relaxed">{nachricht}</p>
       </Feld>
       {b.aktion === "umbuchen" && (
         <Feld titel="Rebooking request" quelle="Rule" ms={ms}>
