@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## OnSlot rules
+- Slot check logic lives in src/lib/onslot-logic.ts (pure, tested in src/test/onslot-logic.test.ts); it is a frontend placeholder meant to move to the backend later.
+- Synthetic data in src/lib/onslot-data.ts; simulated "now" is LAGEZEIT so SSR and client render the same.
+- Leaflet is imported dynamically inside TruckMap's useEffect and rendered behind ClientOnly, because it touches window at import.
+- Every detail field shows a source label ("KI" or "Regel") plus model name and ms; currently all fields are "Regel" templates.

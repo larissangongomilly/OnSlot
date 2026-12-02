@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import { MELDUNGEN, TOUREN } from "@/lib/onslot-data";
+import { bewerte, findeTausch, neuerSlot, parseMeldung, toMin } from "@/lib/onslot-logic";
+
+const jetzt = toMin("14:00");
+const t = (id: string) => TOUREN.find((x) => x.id === id)!;
+const alle = MELDUNGEN.map(parseMeldung);
+
+describe("OnSlot Prüflogik", () => {
+  it("liest Autobahn und Minuten aus Freitext", () => {
+    const p = parseMeldung(MELDUNGEN[0]!);
+    expect(p.strassen).toContain("A10 Süd");
+    expect(p.minuten).toBe(30);
+  });
+  it("ETA = jetzt + Fahrzeit + Verzögerung, Puffer = Slot-Ende - ETA", () => {
+    const b = bewerte(t("T1"), alle, jetzt); // 30 min Fahrt + 30 min Stau A10 Süd
+    expect(b.eta).toBe(toMin("15:00"));
+    expect(b.puffer).toBe(0);
+    expect(b.risiko).toBe("mittel");
+    expect(b.aktion).toBe("melden");
+  });
+  it("Sicherheitsregel: Slot nur ohne Pause erreichbar erzwingt Umbuchung", () => {
+    const b = bewerte(t("T2"), [], jetzt);
+    expect(b.pause).toBe(45);
+    expect(b.sicherheitsregel).toBe(true);
+    expect(b.aktion).toBe("umbuchen");
+  });
+  it("Risiko hoch bei negativem Puffer und Tausch mit späterem Lkw zum selben Lager", () => {
+    const bs = TOUREN.map((x) => bewerte(x, alle, jetzt));
+    const b3 = bs.find((b) => b.tour.id === "T3")!;
+    expect(b3.risiko).toBe("hoch");
+    expect(findeTausch(b3, bs)?.tour.id).toBe("T4");
+    expect(neuerSlot(b3)).toBe("16:00");
+  });
+  it("ohne Meldungen bleibt Risiko niedrig", () => {
+    expect(bewerte(t("T4"), [], jetzt).risiko).toBe("niedrig");
+  });
+});
